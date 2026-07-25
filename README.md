@@ -1,5 +1,7 @@
 # Distributed SSE Load-Test Harness
 
+![demo](docs/demo.gif)
+
 A distributed load-testing stack for **realtime, SSE-driven backends** — matchmaking, lobbies, live quizzes, multiplayer games — built as a hybrid of a **Python Locust master** and **Go worker binaries** (via [boomer](https://github.com/myzhan/boomer)), with Prometheus + Grafana observability baked in.
 
 It was battle-tested driving **10,000 concurrent simulated players** (each holding a long-lived SSE connection while POSTing answers) against a production quiz platform. The platform-specific flows now live in `scenarios/` as reference implementations; everything else is generic and reusable against **your** backend by implementing one small interface.

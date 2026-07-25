@@ -19,6 +19,12 @@ RETRIES ?= 3
 # Validate tokens against the target at startup (true/false).
 VALIDATE ?= false
 
+# Warm the target's per-user auth cache at startup (true/false).
+PREWARM ?= true
+
+# Send browser-mimicry Sec-Fetch-*/Sec-Ch-Ua headers (true/false).
+BROWSER ?= true
+
 # Lobby settings (duel scenario).
 STRATEGY ?= random
 PARTICIPANTS ?= 100
@@ -48,6 +54,8 @@ export MAX_PARTICIPANTS=$(PARTICIPANTS)
 export MAX_RPS=$(RPS)
 export MAX_RETRIES=$(RETRIES)
 export VALIDATE_TOKENS=$(VALIDATE)
+export PREWARM_AUTH=$(PREWARM)
+export BROWSER_HEADERS=$(BROWSER)
 export ACTION_TIMEOUT_SECONDS
 export LOBBY_FILL_TIMEOUT_SECONDS
 export WORKER_COUNT=$(W)
@@ -55,6 +63,18 @@ export EXPECTED_WORKERS=$(W)
 export USERS
 export SPAWN_RATE
 export DURATION
+
+# TARGET_URL / COMPOSE_PROFILES are normally supplied by .env (compose reads
+# it directly). Export them to child processes ONLY when explicitly given as
+# make variables (e.g. by the demo target below) — unconditionally exporting
+# them when undefined would push EMPTY values into docker compose's
+# environment, which would override the values in .env.
+ifdef TARGET_URL
+export TARGET_URL
+endif
+ifdef COMPOSE_PROFILES
+export COMPOSE_PROFILES
+endif
 
 # ---------------------------------------------------------------------------
 # Worker service list
@@ -160,8 +180,9 @@ tokens:
 #   Locust UI  → http://localhost:8089
 #   Grafana    → http://localhost:3001  (admin/admin)
 #   Prometheus → http://localhost:9091
+# NOTE: everything is passed as make variables (not `VAR=x command` shell
+# prefixes) so this works no matter what shell make resolves recipes to —
+# on Windows (chocolatey make) recipes run under cmd.exe, which does not
+# understand POSIX environment-prefix syntax.
 demo: tokens
-	COMPOSE_PROFILES=demo \
-	TARGET_URL=http://mockserver:8080 \
-	VALIDATE_TOKENS=false PREWARM_AUTH=false BROWSER_HEADERS=false \
-	$(MAKE) start SCENARIO=solo W=2 USERS=50 SPAWN_RATE=10 DURATION=3m EXTRA_SERVICES=mockserver
+	$(MAKE) start SCENARIO=solo W=2 USERS=50 SPAWN_RATE=10 DURATION=3m EXTRA_SERVICES=mockserver COMPOSE_PROFILES=demo TARGET_URL=http://mockserver:8080 VALIDATE=false PREWARM=false BROWSER=false

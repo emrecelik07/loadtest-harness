@@ -88,9 +88,13 @@ services:
       - "-t"
       - "${DURATION:-10m}"
 
+  # NOTE: no container_name pins on prometheus/grafana — Docker allows only
+  # one container per name machine-wide, so pinned names collide with any
+  # other compose project that pins the same ones (a stopped leftover is
+  # enough to make `up` fail for just these services). Compose's default
+  # namespacing (loadtest-prometheus-1) avoids that entirely.
   prometheus:
     image: prom/prometheus:latest
-    container_name: prometheus
     # The official image runs as UID/GID 65534 (nobody) by default, which
     # can't read the docker.sock below (owned root:root, mode 660). Adding
     # the root GROUP (not user: root) is the narrower fix: the process still
@@ -111,7 +115,6 @@ services:
 
   grafana:
     image: grafana/grafana:latest
-    container_name: grafana
     depends_on:
       - prometheus
     ports:
@@ -144,7 +147,6 @@ services:
   # monitoring/prometheus/prometheus.yml.
   target-metrics-proxy:
     image: caddy:latest
-    container_name: target-metrics-proxy
     profiles: ["target-metrics"]
     command:
       - "caddy"
