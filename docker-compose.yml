@@ -1,0 +1,354 @@
+# Project name is pinned so Prometheus's docker_sd label filter
+# (com.docker.compose.project=loadtest) matches regardless of the checkout
+# directory name.
+name: loadtest
+
+x-worker-env: &worker-env
+  TARGET_URL: ${TARGET_URL}
+  ORIGIN_URL: ${ORIGIN_URL}
+  COOKIE_NAME: ${COOKIE_NAME:-auth-token}
+  AUTH_STYLE: ${AUTH_STYLE:-cookie}
+  TOKENS_FILE: ${TOKENS_FILE:-tokens.json}
+  SCENARIO: ${SCENARIO:-solo}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  MIN_THINK_TIME: ${MIN_THINK_TIME:-3}
+  MAX_THINK_TIME: ${MAX_THINK_TIME:-8}
+  VALIDATE_TOKENS: ${VALIDATE_TOKENS:-true}
+  PREWARM_AUTH: ${PREWARM_AUTH:-true}
+  MAX_RPS: ${MAX_RPS:-0}
+  MAX_RETRIES: ${MAX_RETRIES:-3}
+  BROWSER_HEADERS: ${BROWSER_HEADERS:-true}
+  LOBBY_START_STRATEGY: ${LOBBY_START_STRATEGY:-immediate}
+  MAX_PARTICIPANTS: ${MAX_PARTICIPANTS:-100}
+  ACTION_TIMEOUT_SECONDS: ${ACTION_TIMEOUT_SECONDS:-20}
+  LOBBY_FILL_TIMEOUT_SECONDS: ${LOBBY_FILL_TIMEOUT_SECONDS:-45}
+  WORKER_COUNT: ${WORKER_COUNT:-1}
+  # WORKER_INDEX is intentionally NOT here -- each workerN service below sets
+  # its own index. It's how each worker process shards tokens.json so two
+  # workers never drive the same token concurrently (see pkg/harness/config.go).
+
+# Common config for every worker replica. Named services (worker0..worker31)
+# are used below instead of `docker compose up --scale worker=N` because
+# plain (non-Swarm) Compose gives scaled replicas no reliable, guaranteed
+# -unique identity to key token-sharding off of -- explicit services make
+# each worker's WORKER_INDEX deterministic instead of probabilistic.
+x-worker-base: &worker-base
+  # Explicit shared tag so all 32 workerN services resolve to the SAME image.
+  # Without this, Compose tags each service's build as <project>-<service>
+  # and rebuilds/re-exports it once per service even though the
+  # Dockerfile+context are byte-identical across all of them -- confirmed:
+  # 2 workers took ~20s to "build" from a fully warm cache, just from
+  # redundant export/tag steps, and it scales linearly with worker count.
+  image: loadtest-worker:latest
+  build:
+    context: .
+    dockerfile: Dockerfile.worker
+  depends_on:
+    - master
+  volumes:
+    - ./logs:/app/logs
+    - ./tokens.json:/app/tokens.json:ro
+  # Each worker holds thousands of concurrent SSE connections; the default
+  # open-file limit (~1024-4096) caused a hard plateau around ~4,000
+  # concurrent streams in earlier single-worker runs.
+  ulimits:
+    nofile:
+      soft: 65536
+      hard: 65536
+  command: ["--master-host=master"]
+  expose:
+    - "9090"
+
+services:
+  master:
+    build:
+      context: .
+      dockerfile: Dockerfile.master
+    ports:
+      - "8089:8089"
+      - "5557:5557"
+    # --autostart (not --headless) starts the run automatically once
+    # EXPECTED_WORKERS have registered, while keeping the web UI at :8089
+    # available for live viewing during the run. Remove it if you prefer to
+    # press Start in the UI yourself. NOTE: --expect-workers-max-wait does
+    # not degrade gracefully -- if too few workers connect in time, the
+    # master logs an error and exits 1.
+    command:
+      - "-f"
+      - "dummy.py"
+      - "--master"
+      - "--master-bind-host=0.0.0.0"
+      - "--autostart"
+      - "--expect-workers=${EXPECTED_WORKERS:-1}"
+      - "--expect-workers-max-wait=${EXPECT_WORKERS_MAX_WAIT:-120}"
+      - "-u"
+      - "${USERS:-1000}"
+      - "-r"
+      - "${SPAWN_RATE:-50}"
+      - "-t"
+      - "${DURATION:-10m}"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    # The official image runs as UID/GID 65534 (nobody) by default, which
+    # can't read the docker.sock below (owned root:root, mode 660). Adding
+    # the root GROUP (not user: root) is the narrower fix: the process still
+    # runs as nobody, just with socket read access.
+    group_add:
+      - "0"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # Read-only access to the Docker API so docker_sd_configs can discover
+      # actually-running workerN containers directly (see prometheus.yml) --
+      # standard pattern for this (same as cAdvisor/Portainer), but a real
+      # permission grant worth calling out explicitly.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    ports:
+      - "9091:9090" # host 9091 -> avoids clashing with the workers' own :9090
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=admin
+
+  # Demo-only stand-in for a real target platform (see cmd/mockserver).
+  # Started only by `make demo` via the "demo" compose profile.
+  mockserver:
+    build:
+      context: .
+      dockerfile: Dockerfile.mock
+    profiles: ["demo"]
+    expose:
+      - "8080"
+    environment:
+      MOCK_QUESTIONS: ${MOCK_QUESTIONS:-5}
+      MOCK_QUESTION_INTERVAL_MS: ${MOCK_QUESTION_INTERVAL_MS:-3000}
+
+  # OPTIONAL: reverse-proxies your target server's private /metrics endpoint
+  # into the compose network so Prometheus can scrape server-side metrics
+  # next to the load-test metrics. Requires TARGET_METRICS_URL (+ optional
+  # TARGET_METRICS_HOST header / TARGET_METRICS_KEY) in .env, the
+  # "target-metrics" compose profile, and uncommenting the matching job in
+  # monitoring/prometheus/prometheus.yml.
+  target-metrics-proxy:
+    image: caddy:latest
+    container_name: target-metrics-proxy
+    profiles: ["target-metrics"]
+    command:
+      - "caddy"
+      - "reverse-proxy"
+      - "--from"
+      - ":80"
+      - "--to"
+      - "${TARGET_METRICS_URL:-http://localhost}"
+      - "--header-up"
+      - "Host: ${TARGET_METRICS_HOST:-localhost}"
+      - "--header-up"
+      - "X-Internal-Key: ${TARGET_METRICS_KEY:-}"
+
+  # workerN services: a bounded, explicit set (0..31) gives 32 workers of
+  # headroom above the recommended default of 10 (see Makefile). Bring up
+  # only the first W of these via `make scale W=<N>`.
+  worker0:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 0
+
+  worker1:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 1
+
+  worker2:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 2
+
+  worker3:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 3
+
+  worker4:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 4
+
+  worker5:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 5
+
+  worker6:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 6
+
+  worker7:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 7
+
+  worker8:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 8
+
+  worker9:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 9
+
+  worker10:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 10
+
+  worker11:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 11
+
+  worker12:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 12
+
+  worker13:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 13
+
+  worker14:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 14
+
+  worker15:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 15
+
+  worker16:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 16
+
+  worker17:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 17
+
+  worker18:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 18
+
+  worker19:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 19
+
+  worker20:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 20
+
+  worker21:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 21
+
+  worker22:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 22
+
+  worker23:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 23
+
+  worker24:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 24
+
+  worker25:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 25
+
+  worker26:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 26
+
+  worker27:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 27
+
+  worker28:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 28
+
+  worker29:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 29
+
+  worker30:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 30
+
+  worker31:
+    <<: *worker-base
+    environment:
+      <<: *worker-env
+      WORKER_INDEX: 31

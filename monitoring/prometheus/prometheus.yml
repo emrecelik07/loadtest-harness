@@ -1,0 +1,44 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "loadtest-worker"
+    # Docker-API-based discovery instead of DNS SD: listing all 32 possible
+    # workerN names via dns_sd_configs made Docker's embedded DNS resolver
+    # time out (not a fast NXDOMAIN) for every name with no running
+    # container -- confirmed via `docker logs prometheus` showing a
+    # WARN+ERROR pair per unresolved name on every refresh, which is most of
+    # the 32 names for any worker count < 32. docker_sd_configs instead asks
+    # the Docker daemon directly for containers that actually exist, so
+    # there's nothing to fail to resolve.
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        port: 9090
+        filters:
+          - name: label
+            # Must match the `name:` field at the top of docker-compose.yml.
+            values: ["com.docker.compose.project=loadtest"]
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        regex: "worker.*"
+        action: keep
+
+  # OPTIONAL: scrape your target server's own /metrics next to the load-test
+  # metrics, via the target-metrics-proxy service (see docker-compose.yml).
+  # Uncomment together with `COMPOSE_PROFILES=target-metrics` and the
+  # TARGET_METRICS_* variables in .env.
+  # - job_name: "target-server"
+  #   scrape_interval: 10s
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["target-metrics-proxy:80"]
+  #       labels:
+  #         environment: "uat"
+
+  # OPTIONAL: only add this if you also deploy a locust-exporter sidecar
+  # next to the master to pull in Locust's own aggregate RPS/latency stats
+  # (separate from the custom business metrics the workers expose).
+  # - job_name: "locust-exporter"
+  #   static_configs:
+  #     - targets: ["locust-exporter:9646"]

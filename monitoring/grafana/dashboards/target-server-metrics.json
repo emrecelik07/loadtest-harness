@@ -1,0 +1,201 @@
+{
+  "title": "Target Server Metrics (example — replace app_* metric names with your server's own)",
+  "uid": "target-server-metrics",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Traffic (Server-side)",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "title": "RPS by Path",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" }
+      },
+      "targets": [
+        {
+          "expr": "sum by (path, method) (rate(http_request_duration_seconds_count{job=\"target-server\"}[1m]))",
+          "legendFormat": "{{method}} {{path}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "P95 Latency by Path",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket{job=\"target-server\"}[1m])))",
+          "legendFormat": "{{path}} p95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "HTTP 5xx Error Rate",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 9 },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_request_duration_seconds_count{job=\"target-server\", status_code=~\"5..\"}[1m])) / sum(rate(http_request_duration_seconds_count{job=\"target-server\"}[1m]))",
+          "legendFormat": "5xx Rate"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "HTTP 4xx Error Rate",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 9 },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_request_duration_seconds_count{job=\"target-server\", status_code=~\"4..\"}[1m])) / sum(rate(http_request_duration_seconds_count{job=\"target-server\"}[1m]))",
+          "legendFormat": "4xx Rate"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "In-Flight Requests",
+      "type": "stat",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 9 },
+      "targets": [
+        {
+          "expr": "sum(http_requests_in_progress_total{job=\"target-server\"})",
+          "legendFormat": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Game Domain State",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 }
+    },
+    {
+      "id": 8,
+      "title": "Active Sessions & Players",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "app_active_sessions{job=\"target-server\"}",
+          "legendFormat": "Active Sessions"
+        },
+        {
+          "expr": "app_session_players_in_progress{job=\"target-server\"}",
+          "legendFormat": "Players In Progress"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Matchmaking Queues",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "app_duel_matchmaking_queue_size{job=\"target-server\"}",
+          "legendFormat": "Duel Queue"
+        },
+        {
+          "expr": "app_tournament_matchmaking_queue_size{job=\"target-server\"}",
+          "legendFormat": "Teknofest Queue ({{mode}})"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "SSE Connections",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "expr": "app_sse_connections{job=\"target-server\"}",
+          "legendFormat": "SSE Connections ({{stream_type}})"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Go Runtime / Process",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }
+    },
+    {
+      "id": 12,
+      "title": "Goroutines",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 31 },
+      "targets": [
+        {
+          "expr": "go_goroutines{job=\"target-server\"}",
+          "legendFormat": "Goroutines"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Heap Memory",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 31 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      },
+      "targets": [
+        {
+          "expr": "go_memstats_heap_alloc_bytes{job=\"target-server\"}",
+          "legendFormat": "Heap Alloc"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "GC Overhead",
+      "type": "timeseries",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 31 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      },
+      "targets": [
+        {
+          "expr": "rate(go_gc_duration_seconds_sum{job=\"target-server\"}[1m])",
+          "legendFormat": "GC Pause Time (rate)"
+        }
+      ]
+    }
+  ]
+}

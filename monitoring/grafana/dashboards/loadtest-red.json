@@ -1,0 +1,261 @@
+{
+  "title": "Load Test RED Metrics",
+  "uid": "quiz-loadtest-red",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Priority 1: Error Rate & Drop-offs",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 2,
+      "title": "HTTP 5xx Error Rate",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "max": 1,
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(loadtest_http_requests_total{status_code=~\"5..\"}[1m])) / sum(rate(loadtest_http_requests_total[1m]))",
+          "legendFormat": "5xx Rate"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP 4xx Error Rate (401/403/429)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 1
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "max": 1,
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(loadtest_http_requests_total{status_code=~\"4..\"}[1m])) / sum(rate(loadtest_http_requests_total[1m]))",
+          "legendFormat": "4xx Rate"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Funnel Success Rate (Match Finished / Match Found)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 1
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "max": 1,
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(loadtest_funnel_events_total{step=\"match_completed\"}[5m])) / sum(rate(loadtest_funnel_events_total{step=\"match_found\"}[5m]))",
+          "legendFormat": "Funnel Success Rate"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Priority 2: Percentile Latencies",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "id": 6,
+      "title": "Response Time (p90, p95, p99) - submitAnswer",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 10
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(loadtest_http_request_duration_seconds_bucket{action=\"submit_answer\"}[1m])) by (le))",
+          "legendFormat": "p99"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(loadtest_http_request_duration_seconds_bucket{action=\"submit_answer\"}[1m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(loadtest_http_request_duration_seconds_bucket{action=\"submit_answer\"}[1m])) by (le))",
+          "legendFormat": "p90"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "SSE Connection TTFB (p90, p95, p99)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 10
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(loadtest_sse_connect_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p99"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(loadtest_sse_connect_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(loadtest_sse_connect_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p90"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Matchmaking Wait Time (p90, p95, p99)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 10
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(loadtest_matchmaking_wait_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p99"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(loadtest_matchmaking_wait_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(loadtest_matchmaking_wait_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p90"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Priority 3: Throughput (RPS/RPM)",
+      "type": "row",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "id": 10,
+      "title": "Requests Per Second (RPS) by Action",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (action) (rate(loadtest_http_requests_total[1m]))",
+          "legendFormat": "{{action}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Network Bandwidth (MB/s)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (direction) (rate(loadtest_network_bytes_total[1m]))",
+          "legendFormat": "{{direction}}"
+        }
+      ]
+    }
+  ]
+}

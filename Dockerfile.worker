@@ -1,0 +1,24 @@
+# Stage 1: build. ONE image serves every scenario — the SCENARIO env var
+# selects the load profile at runtime (see cmd/worker/main.go), so there is
+# no per-mode build arg and no per-mode image.
+FROM golang:1.26-alpine AS builder
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd/ cmd/
+COPY pkg/ pkg/
+COPY scenarios/ scenarios/
+RUN go build -o worker ./cmd/worker
+
+# Stage 2: run (compiled binary only).
+FROM alpine:latest
+WORKDIR /app
+COPY --from=builder /app/worker .
+
+# tokens.json is mounted read-only by docker-compose.yml, NOT baked into the
+# image — credentials never end up in an image layer, and regenerating
+# tokens doesn't require a rebuild.
+
+ENTRYPOINT ["./worker"]

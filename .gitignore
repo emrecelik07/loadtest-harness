@@ -1,0 +1,17 @@
+# Secrets / environment
+.env
+tokens.json
+
+# Build artifacts
+worker
+mockserver
+gentokens
+*.exe
+
+# Per-run failure logs (mounted into workers at /app/logs)
+logs/*.jsonl
+
+# Python
+__pycache__/
+venv/
+*.pyc

@@ -1,0 +1,13 @@
+# Keep the Docker build context small. tokens.json and .env stay OUT of
+# every image — tokens are volume-mounted by docker-compose.yml, and config
+# arrives via environment variables.
+.env
+.git
+.gitignore
+tokens.json
+logs/
+__pycache__/
+venv/
+monitoring/
+docs/
+*.md

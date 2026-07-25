@@ -1,0 +1,17 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY dummy.py .
+
+# Web UI and worker-communication ports.
+EXPOSE 8089 5557
+
+# ENTRYPOINT is just the binary; docker-compose.yml's `master.command:`
+# supplies the actual run flags (-u/-r/-t/--expect-workers/etc.) so they're
+# parameterized without rebuilding this image. CMD below is only the
+# fallback if this image is ever run outside that compose file.
+ENTRYPOINT ["locust"]
+CMD ["-f", "dummy.py", "--master", "--master-bind-host=0.0.0.0"]
