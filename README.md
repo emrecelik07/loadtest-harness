@@ -188,6 +188,7 @@ All knobs are environment variables (compose passes them through; the Makefile s
 | `LOBBY_FILL_TIMEOUT_SECONDS` | `45` | duel: host give-up timer |
 | `USERS` / `SPAWN_RATE` / `DURATION` | `1000` / `50` / `10m` | Locust run parameters |
 | `EXPECTED_WORKERS` / `EXPECT_WORKERS_MAX_WAIT` | `1` / `120` | master worker-registration gate |
+| `DOCKER_GID` | detected by the Makefile, else `0` | group owning `/var/run/docker.sock`; set it yourself if you run `docker compose` directly on Linux |
 | `FAILURE_LOG_PATH` | `/app/logs/failures-worker<N>.jsonl` | JSONL failure log |
 | `LOG_LEVEL` | `debug` (`info` in compose) | zap log level |
 

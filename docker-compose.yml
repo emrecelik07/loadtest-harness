@@ -100,11 +100,12 @@ services:
   prometheus:
     image: prom/prometheus:latest
     # The official image runs as UID/GID 65534 (nobody) by default, which
-    # can't read the docker.sock below (owned root:root, mode 660). Adding
-    # the root GROUP (not user: root) is the narrower fix: the process still
-    # runs as nobody, just with socket read access.
+    # can't read the docker.sock below (mode 660). Adding the socket's GROUP
+    # (not user: root) is the narrower fix: the process still runs as nobody,
+    # just with socket read access. That group is root on Docker Desktop but
+    # usually "docker" on Linux/WSL, so the Makefile detects its ID.
     group_add:
-      - "0"
+      - "${DOCKER_GID:-0}"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       # Read-only access to the Docker API so docker_sd_configs can discover
