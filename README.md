@@ -34,7 +34,7 @@ It was battle-tested driving **10,000 concurrent simulated players** (each holdi
 
 **Three reporting sinks that can't drift.** Every request outcome is recorded once, through one code path (`pkg/harness/report.go`), into: boomer (the Locust UI's live RPS/failure %), Prometheus (Grafana dashboards), and a per-worker JSONL failure log with body snippets for post-run forensics.
 
-**Ops lessons encoded in config.** `ulimits.nofile: 65536` (the default caused a hard plateau at ~4k concurrent SSE streams), Prometheus discovering workers via the Docker API instead of DNS (compose DNS *times out* on non-running service names), a shared image tag so 32 worker services don't each rebuild an identical image, and client timeouts sized above server P95 so slow-but-successful responses don't get counted as failures.
+**Ops lessons encoded in config.** `ulimits.nofile: 65536` (open-file limit raised to allow many concurrent connections), Prometheus discovering workers via the Docker API instead of DNS (compose DNS *times out* on non-running service names), a shared image tag so 32 worker services don't each rebuild an identical image, and client timeouts sized above server P95 so slow-but-successful responses don't get counted as failures.
 
 ## Quick start (no target platform needed)
 
@@ -52,6 +52,8 @@ This generates demo tokens, then launches the full stack — Locust master, 2 Go
 | Prometheus | http://localhost:9091 |
 
 Tear down with `make down`.
+
+> **About `cmd/`:** the worker entrypoint is where the harness is wired to a specific target, so the version used against the real platform is not part of this repository. The programs in `cmd/` are a self-contained example written for it: a worker that registers the four reference scenarios, a mock server and a dummy token generator. The mock server covers `solo` and `fast` only; `duel` and `tournament` need a real backend.
 
 ## Running against a real target
 
@@ -148,7 +150,7 @@ The harness toolbox available inside a scenario:
 
 ## The reference scenarios
 
-These four are the real flows this stack was built against — kept as working, documented examples of increasingly hairy realtime patterns:
+These four are based on the real flows this stack was built against, with platform-specific names generalized — kept as documented examples of increasingly hairy realtime patterns:
 
 | Scenario | Pattern it demonstrates |
 |---|---|
@@ -157,7 +159,7 @@ These four are the real flows this stack was built against — kept as working, 
 | `duel` | the hard one: **multi-user coordination**. Hosts publish lobby invite tokens onto an in-process channel; joiner slots consume them 1:1, so N simulated users land in the *same* lobby with no external coordinator. Includes lobby-fill give-up timers (`POST /leave`, like a real bored user), stream handoff (lobby stream → session stream), and reconnect logic |
 | `tournament` | mixed populations (70% solo queue / 30% duo parties) + pre-game ban/pick phases driven by SSE role events |
 
-Their endpoint paths obviously belong to the original quiz platform — that's the point: they show exactly *what* a scenario is supposed to contain, and nothing else. Copy the closest one and edit the constants at the top. A deeper porting walkthrough lives in [docs/ADAPTING.md](docs/ADAPTING.md).
+Their endpoint paths follow one particular quiz platform's API — that's the point: they show exactly *what* a scenario is supposed to contain, and nothing else. Copy the closest one and edit the constants at the top. A deeper porting walkthrough lives in [docs/ADAPTING.md](docs/ADAPTING.md).
 
 ## Configuration reference
 
