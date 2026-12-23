@@ -48,9 +48,7 @@ x-worker-base: &worker-base
   volumes:
     - ./logs:/app/logs
     - ./tokens.json:/app/tokens.json:ro
-  # Each worker holds thousands of concurrent SSE connections; the default
-  # open-file limit (~1024-4096) caused a hard plateau around ~4,000
-  # concurrent streams in earlier single-worker runs.
+  # Open-file limit raised to allow many concurrent connections.
   ulimits:
     nofile:
       soft: 65536
