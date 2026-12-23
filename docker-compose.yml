@@ -44,7 +44,13 @@ x-worker-base: &worker-base
     context: .
     dockerfile: Dockerfile.worker
   depends_on:
-    - master
+    master:
+      condition: service_started
+    # Demo only: scenarios may call the target while starting up and exit if
+    # it isn't there yet. Ignored when the "demo" profile is off.
+    mockserver:
+      condition: service_healthy
+      required: false
   volumes:
     - ./logs:/app/logs
     - ./tokens.json:/app/tokens.json:ro
@@ -133,6 +139,11 @@ services:
     profiles: ["demo"]
     expose:
       - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
     environment:
       MOCK_QUESTIONS: ${MOCK_QUESTIONS:-5}
       MOCK_QUESTION_INTERVAL_MS: ${MOCK_QUESTION_INTERVAL_MS:-3000}

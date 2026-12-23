@@ -112,9 +112,10 @@ EXTRA_SERVICES ?=
 up:
 	docker compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
 
-# Stop everything and remove containers/volumes.
+# Stop everything and remove containers/volumes. --profile "*" includes the
+# profile-gated services (mockserver), which a plain `down` leaves running.
 down:
-	docker compose down --remove-orphans --volumes
+	docker compose --profile "*" down --remove-orphans --volumes
 
 # Scale the worker fleet. Usage: make scale W=10
 scale:
@@ -132,7 +133,7 @@ restart: down up
 
 # Force-remove stale/conflicting containers, then start clean.
 clean:
-	docker compose down --remove-orphans --volumes 2>/dev/null || true
+	docker compose --profile "*" down --remove-orphans --volumes 2>/dev/null || true
 	docker rm -f prometheus grafana 2>/dev/null || true
 	docker compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
 
@@ -142,7 +143,7 @@ clean:
 # runs. Leaving the worker builds to a later `make scale` step (the old
 # behavior) burned the clock before worker images even started building.
 start:
-	docker compose down --remove-orphans --volumes
+	docker compose --profile "*" down --remove-orphans --volumes
 	docker compose build master $(EXTRA_SERVICES) $(WORKER_SERVICES)
 	docker compose up -d --remove-orphans $(NON_WORKER_SERVICES) $(EXTRA_SERVICES) $(WORKER_SERVICES)
 

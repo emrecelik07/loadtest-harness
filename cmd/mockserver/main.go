@@ -58,6 +58,9 @@ func main() {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 
+	// Used by the compose healthcheck.
+	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
+
 	mux.HandleFunc("GET /api/v1/sessions", s.auth(s.listSessions))
 	mux.HandleFunc("POST /api/v1/sessions/{id}/start", s.auth(s.startSession))
 	mux.HandleFunc("GET /api/v1/sessions/{id}/stream", s.auth(s.streamSession))
