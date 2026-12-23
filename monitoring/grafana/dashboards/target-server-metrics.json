@@ -129,7 +129,7 @@
         },
         {
           "expr": "app_tournament_matchmaking_queue_size{job=\"target-server\"}",
-          "legendFormat": "Teknofest Queue ({{mode}})"
+          "legendFormat": "Tournament Queue ({{mode}})"
         }
       ]
     },
