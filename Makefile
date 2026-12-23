@@ -110,19 +110,19 @@ EXTRA_SERVICES ?=
 # Build + start master and monitoring in the background (workers excluded —
 # use `make scale W=<N>` for those).
 up:
-	docker-compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
+	docker compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
 
 # Stop everything and remove containers/volumes.
 down:
-	docker-compose down --remove-orphans --volumes
+	docker compose down --remove-orphans --volumes
 
 # Scale the worker fleet. Usage: make scale W=10
 scale:
-	docker-compose up -d --build --remove-orphans $(WORKER_SERVICES)
+	docker compose up -d --build --remove-orphans $(WORKER_SERVICES)
 
 # Follow all container logs live.
 logs:
-	docker-compose logs -f
+	docker compose logs -f
 
 # Last 50 log lines from every worker.
 logsd:
@@ -132,9 +132,9 @@ restart: down up
 
 # Force-remove stale/conflicting containers, then start clean.
 clean:
-	docker-compose down --remove-orphans --volumes 2>/dev/null || true
+	docker compose down --remove-orphans --volumes 2>/dev/null || true
 	docker rm -f prometheus grafana 2>/dev/null || true
-	docker-compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
+	docker compose up -d --build --remove-orphans $(NON_WORKER_SERVICES)
 
 # Full test run: pre-build EVERYTHING (master + first W workers) FIRST, then
 # start it all in ONE `up` call. Order matters: the master's
@@ -142,9 +142,9 @@ clean:
 # runs. Leaving the worker builds to a later `make scale` step (the old
 # behavior) burned the clock before worker images even started building.
 start:
-	docker-compose down --remove-orphans --volumes
+	docker compose down --remove-orphans --volumes
 	docker compose build master $(EXTRA_SERVICES) $(WORKER_SERVICES)
-	docker-compose up -d --remove-orphans $(NON_WORKER_SERVICES) $(EXTRA_SERVICES) $(WORKER_SERVICES)
+	docker compose up -d --remove-orphans $(NON_WORKER_SERVICES) $(EXTRA_SERVICES) $(WORKER_SERVICES)
 
 build:
 	docker compose build
