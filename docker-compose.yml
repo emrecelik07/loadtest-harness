@@ -92,6 +92,31 @@ services:
       - "-t"
       - "${DURATION:-10m}"
 
+  # Prometheus discovers running workers through the Docker API (see
+  # prometheus.yml). Access to the Docker socket amounts to root on the host,
+  # and mounting it `:ro` doesn't change that: it protects the socket file, not
+  # the API behind it. So only this proxy gets the socket. It lets through the
+  # two list calls discovery makes, plus the client's version ping; any other
+  # path or method is refused.
+  docker-socket-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    # Root owns the socket, whatever group it has on this machine. With all
+    # capabilities dropped, that ownership is the only privilege left.
+    user: "0:0"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=prometheus"
+      - '-allowGET=/v1\.[0-9]+/(containers/json|networks)'
+      - "-allowHEAD=/_ping"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # No `ports:` on purpose, and a network shared with Prometheus only.
+    networks:
+      - docker-api
+
   # NOTE: no container_name pins on prometheus/grafana — Docker allows only
   # one container per name machine-wide, so pinned names collide with any
   # other compose project that pins the same ones (a stopped leftover is
@@ -99,20 +124,13 @@ services:
   # namespacing (loadtest-prometheus-1) avoids that entirely.
   prometheus:
     image: prom/prometheus:latest
-    # The official image runs as UID/GID 65534 (nobody) by default, which
-    # can't read the docker.sock below (mode 660). Adding the socket's GROUP
-    # (not user: root) is the narrower fix: the process still runs as nobody,
-    # just with socket read access. That group is root on Docker Desktop but
-    # usually "docker" on Linux/WSL, so the Makefile detects its ID.
-    group_add:
-      - "${DOCKER_GID:-0}"
+    depends_on:
+      - docker-socket-proxy
+    networks:
+      - default
+      - docker-api
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      # Read-only access to the Docker API so docker_sd_configs can discover
-      # actually-running workerN containers directly (see prometheus.yml) --
-      # standard pattern for this (same as cAdvisor/Portainer), but a real
-      # permission grant worth calling out explicitly.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
     ports:
@@ -364,3 +382,7 @@ services:
     environment:
       <<: *worker-env
       WORKER_INDEX: 31
+
+networks:
+  docker-api:
+    internal: true

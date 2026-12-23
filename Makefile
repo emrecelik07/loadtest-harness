@@ -76,17 +76,6 @@ ifdef COMPOSE_PROFILES
 export COMPOSE_PROFILES
 endif
 
-# Group ID owning the Docker socket, which Prometheus needs to discover the
-# workers (see docker-compose.yml). Left unset where the socket or GNU stat
-# is missing (Windows, macOS); compose then falls back to 0. The wildcard
-# check keeps make from starting a shell at all on Windows.
-ifndef DOCKER_GID
-DOCKER_GID := $(if $(wildcard /var/run/docker.sock),$(shell stat -Lc %g /var/run/docker.sock 2>/dev/null))
-endif
-ifneq ($(DOCKER_GID),)
-export DOCKER_GID
-endif
-
 # ---------------------------------------------------------------------------
 # Worker service list
 # ---------------------------------------------------------------------------

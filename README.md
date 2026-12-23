@@ -188,13 +188,12 @@ All knobs are environment variables (compose passes them through; the Makefile s
 | `LOBBY_FILL_TIMEOUT_SECONDS` | `45` | duel: host give-up timer |
 | `USERS` / `SPAWN_RATE` / `DURATION` | `1000` / `50` / `10m` | Locust run parameters |
 | `EXPECTED_WORKERS` / `EXPECT_WORKERS_MAX_WAIT` | `1` / `120` | master worker-registration gate |
-| `DOCKER_GID` | detected by the Makefile, else `0` | group owning `/var/run/docker.sock`; set it yourself if you run `docker compose` directly on Linux |
 | `FAILURE_LOG_PATH` | `/app/logs/failures-worker<N>.jsonl` | JSONL failure log |
 | `LOG_LEVEL` | `debug` (`info` in compose) | zap log level |
 
 ## Observability
 
-Each worker exposes Prometheus metrics on `:9090` (`loadtest_http_requests_total`, `loadtest_http_request_duration_seconds`, `loadtest_sse_connect_duration_seconds`, `loadtest_matchmaking_wait_duration_seconds`, funnel counters, flow outcomes). Prometheus discovers workers through the Docker socket (`docker_sd_configs`) — only containers that actually exist, no DNS timeouts. Grafana auto-provisions two dashboards: a RED-metrics load-test dashboard, and an example server-side dashboard to adapt to your own backend's metrics.
+Each worker exposes Prometheus metrics on `:9090` (`loadtest_http_requests_total`, `loadtest_http_request_duration_seconds`, `loadtest_sse_connect_duration_seconds`, `loadtest_matchmaking_wait_duration_seconds`, funnel counters, flow outcomes). Prometheus discovers workers through the Docker API (`docker_sd_configs`) — only containers that actually exist, no DNS timeouts. It has no access to the Docker socket itself: a small proxy holds the socket and only allows listing containers and networks. Grafana auto-provisions two dashboards: a RED-metrics load-test dashboard, and an example server-side dashboard to adapt to your own backend's metrics.
 
 The JSONL failure logs land in `./logs/failures-worker<N>.jsonl` (one file per worker, no collisions) with timestamp, action, status, latency and a 500-byte body snippet — grep-able evidence when a run goes sideways.
 
