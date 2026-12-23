@@ -3,9 +3,9 @@
 tokens.json
 
 # Build artifacts
-worker
-mockserver
-gentokens
+/worker
+/mockserver
+/gentokens
 *.exe
 
 # Per-run failure logs (mounted into workers at /app/logs)
