@@ -6,9 +6,8 @@
 // the full party). Both then play the matched game: ban phase → pick phase
 // → SSE-driven questions.
 //
-// This scenario was originally built for a Teknofest tournament mode, which
-// is why the reference endpoint paths contain /teknofest/. Like every
-// scenario, this file contains ONLY target-platform specifics.
+// Like every scenario, this file contains ONLY target-platform specifics:
+// endpoint paths, payload shapes, and SSE event names.
 package tournament
 
 import (
@@ -26,14 +25,14 @@ import (
 
 // Target-platform API surface used by this scenario.
 const (
-	apiParties     = "/api/v1/teknofest/parties"
-	apiPartyJoin   = "/api/v1/teknofest/parties/join"
-	apiPartyStream = "/api/v1/teknofest/parties/me/stream"
-	apiMatchJoin   = "/api/v1/teknofest/matchmaking/join"
-	apiMatchStream = "/api/v1/teknofest/matches/%d/stream"
-	apiMatchAnswer = "/api/v1/teknofest/matches/%d/answers"
-	apiMatchBan    = "/api/v1/teknofest/matches/%d/category-bans"
-	apiMatchPick   = "/api/v1/teknofest/matches/%d/category-picks"
+	apiParties     = "/api/v1/tournament/parties"
+	apiPartyJoin   = "/api/v1/tournament/parties/join"
+	apiPartyStream = "/api/v1/tournament/parties/me/stream"
+	apiMatchJoin   = "/api/v1/tournament/matchmaking/join"
+	apiMatchStream = "/api/v1/tournament/matches/%d/stream"
+	apiMatchAnswer = "/api/v1/tournament/matches/%d/answers"
+	apiMatchBan    = "/api/v1/tournament/matches/%d/category-bans"
+	apiMatchPick   = "/api/v1/tournament/matches/%d/category-picks"
 
 	eventMatched      = "matched"
 	eventLobbyState   = "lobby_state"
@@ -43,7 +42,7 @@ const (
 
 	// matchmakingMode is the queue mode payload the reference platform
 	// expects; categoryCount bounds the random ban/pick category roll.
-	matchmakingPayload = `{"mode":"TEK_CIFT","team_id":0}`
+	matchmakingPayload = `{"mode":"SOLO_DUO","team_id":0}`
 	categoryCount      = 7
 )
 
